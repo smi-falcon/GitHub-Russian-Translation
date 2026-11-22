@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Russian Translation
 // @namespace    http://tampermonkey.net/
-// @version      7.7.4
+// @version      7.7.5
 // @description  Перевод интерфейса сайта GitHub на русский язык.
 // @downloadURL  https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
 // @updateURL    https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
@@ -13141,12 +13141,40 @@
     }
 
     // v7.0: обёртка над getPluralForm — совместима с сигнатурой plural(num, form1, form2, form5)
+    const THOUSANDS_RE = /\b\d{1,3}(?:,\d{3})+\b/g;
+    let thousandsContext = null;
+
+    function stripThousands(text) {
+        return text.replace(THOUSANDS_RE, x => x.replace(/,/g, ''));
+    }
+
+    function collectThousands(text) {
+        const found = text.match(THOUSANDS_RE);
+        if (!found) return null;
+        const map = {};
+        found.forEach(x => { map[x.replace(/,/g, '')] = x.replace(/,/g, '\u00A0'); });
+        return map;
+    }
+
+    function applyThousands(text, map) {
+        if (!map || typeof text !== 'string') return text;
+        return text.replace(/\d+/g, d => (map[d] !== undefined ? map[d] : d));
+    }
+
     function plural(num, form1, form2, form5) {
         return getPluralForm(num, [form1, form2, form5]);
     }
 
     // v7.0: перевод числовых фраз, которые replaceNumberPhrase не умеет
     function translateNumberedExtended(text) {
+        if (typeof text !== 'string' || !THOUSANDS_RE.test(text)) { THOUSANDS_RE.lastIndex = 0; return translateNumberedExtendedCore(text); }
+        THOUSANDS_RE.lastIndex = 0;
+        const thousands = collectThousands(text);
+        const result = translateNumberedExtendedCore(stripThousands(text));
+        return result ? applyThousands(result, thousands) : translateNumberedExtendedCore(text);
+    }
+
+    function translateNumberedExtendedCore(text) {
         const t = text.replace(/\s+/g, ' ').trim();
         let m;
 
@@ -13186,6 +13214,8 @@
         }
         if ((m = t.match(/^that\s+received\s+(\d+)\s+comments?$/i)))
             return `с ${m[1]} ${plural(+m[1], 'комментарием', 'комментариями', 'комментариями')}`;
+        if ((m = t.match(/^Reviewed\s+(\d+)\s+pull\s+requests?\s+in\s+(\d+)\s+repositor(?:y|ies)$/i)))
+            return `Проверено ${m[1]} ${plural(+m[1], 'запрос', 'запроса', 'запросов')} на слияние в ${m[2]} ${plural(+m[2], 'репозитории', 'репозиториях', 'репозиториях')}`;
         if ((m = t.match(/^Opened\s+(\d+)\s+other\s+issues?\s+in\s+(\d+)\s+repositor(?:y|ies)$/i))) {
             const n = +m[1];
             return `${(n % 10 === 1 && n % 100 !== 11) ? 'Открыта' : 'Открыто'} ${n} ${plural(n, 'другая задача', 'других задачи', 'других задач')} в ${m[2]} ${plural(+m[2], 'репозитории', 'репозиториях', 'репозиториях')}`;
@@ -13451,7 +13481,14 @@
         '.cm-editor', '.code-editor', '.blob-editor-container', '.file-editor',
         '.js-file-line', '.js-file-line-container', '.react-code-text', '.text-diff-container',
         '[data-code-marker]', '[data-qa-code-editor]', '.git-command', '.sha', '.user-select-contain', '.commit-ref',
-        '[class*="CommitRow-module__ListItemTitle"]', '[class*="AuthorAvatar-module__authorHoverableLink"]'
+        '[class*="CommitRow-module__ListItemTitle"]', '[class*="AuthorAvatar-module__authorHoverableLink"]',
+        '.vcard-names-container', '.vcard-fullname', '.vcard-username', '.p-name', '.p-nickname',
+        '[itemprop="additionalName"]', '[itemprop="pronouns"]', '[itemprop="author"]',
+        'a[data-hovercard-type="user"]', 'a[data-hovercard-type="organization"]', 'a[rel="author"]', '.author',
+        '[class*="TopicLabel"]', '[class*="TopicsList"]', 'a[data-testid$="-topic-link"]',
+        'a[href*="q=topic%3A"]', 'a[href*="q=topic:"]',
+        '[class*="ReposListItem"] a[href^="/"]:not([href*="?"])',
+        '.search-match', '[class*="searchMatchText"]', '.BorderGrid-cell > p.f4'
     ];
     const TOPIC_TAG_SELECTOR = '.topic-tag:not(.topic-tag-action), [data-octo-click="topic_click"], [class*="TopicTag"], [data-component="TextInputWithTokens.Token"], .react-directory-commit-message a, [data-testid="latest-commit-html"] a, a[itemprop~="codeRepository"], a[data-hovercard-type="repository"], a[href*="?l="], a[href*="&l="], a[href*="/deployments/"]:not([href*="activity_log"]), a[href*="/environments/"], a[href*="/releases/tag/"], a[href^="/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"]), a[href^="https://github.com/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])';
     const PROTECTED_SELECTOR_STR = PROTECTED_SELECTORS.join(',');
@@ -14246,6 +14283,7 @@
     }
 
     function setElementTextRecorded(el, text) {
+        if (thousandsContext) text = applyThousands(text, thousandsContext);
         if (normalizeText(el.textContent) === normalizeText(text)) return;
         if (!originalTexts.has(el)) originalTexts.set(el, getOriginalHtml(el));
         el.textContent = text;
@@ -14643,6 +14681,14 @@
 
     // Функция для автоматического перевода с правильными склонениями
     function translateNumberedText(text) {
+        if (typeof text !== 'string' || !THOUSANDS_RE.test(text)) { THOUSANDS_RE.lastIndex = 0; return translateNumberedTextCore(text); }
+        THOUSANDS_RE.lastIndex = 0;
+        const thousands = collectThousands(text);
+        const result = translateNumberedTextCore(stripThousands(text));
+        return result ? applyThousands(result, thousands) : translateNumberedTextCore(text);
+    }
+
+    function translateNumberedTextCore(text) {
         // Вспомогательная функция для склонений
         function plural(num, form1, form2, form5) {
             const n = Math.abs(num);
@@ -15056,6 +15102,14 @@
 
     // Функция для перевода элементов активности с разбитым текстом
     function translateTimelineActivity() {
+        try {
+            return translateTimelineActivityCore();
+        } finally {
+            thousandsContext = null;
+        }
+    }
+
+    function translateTimelineActivityCore() {
         const activityElements = document.querySelectorAll('.color-fg-default.ws-normal.text-left');
 
         activityElements.forEach(element => {
@@ -15063,7 +15117,8 @@
             const originalText = getOriginalText(element);
             if (hasCyrillic(originalText)) return;
 
-            const fullText = normalizeText(originalText);
+            thousandsContext = collectThousands(originalText);
+            const fullText = stripThousands(normalizeText(originalText));
 
             // Проверяем паттерн "Created X commits in Y repository"
             const commitsMatch = fullText.match(/^Created\s+(\d+)\s+commits?\s+in\s+(\d+)\s+repositor(?:y|ies)$/i);
