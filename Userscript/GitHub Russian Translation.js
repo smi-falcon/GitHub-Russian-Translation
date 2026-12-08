@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Russian Translation
 // @namespace    http://tampermonkey.net/
-// @version      7.7.5
+// @version      7.7.6
 // @description  Перевод интерфейса сайта GitHub на русский язык.
 // @downloadURL  https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
 // @updateURL    https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
@@ -10,8 +10,8 @@
 // @author       smi-falcon, vamhana
 // @match        *://github.com/*
 // @match        *://*.github.com/*
-// @icon         https://github.com/smi-falcon/GitHub-Russian-Translation/blob/dictionary-update/Assets/Images/logo.png?raw=true
-// @icon64       https://github.com/smi-falcon/GitHub-Russian-Translation/blob/dictionary-update/Assets/Images/logo.png?raw=true
+// @icon         https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/refs/heads/dictionary-update/Assets/Images/logo.png?raw=true
+// @icon64       https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/refs/heads/dictionary-update/Assets/Images/logo.png?raw=true
 // @license      MIT
 // @grant        none
 // @run-at       document-idle
@@ -13488,9 +13488,15 @@
         '[class*="TopicLabel"]', '[class*="TopicsList"]', 'a[data-testid$="-topic-link"]',
         'a[href*="q=topic%3A"]', 'a[href*="q=topic:"]',
         '[class*="ReposListItem"] a[href^="/"]:not([href*="?"])',
-        '.search-match', '[class*="searchMatchText"]', '.BorderGrid-cell > p.f4'
+        '.search-match', '[class*="searchMatchText"]', '.BorderGrid-cell > p.f4',
+        'a[data-test-selector="job-link"]', '#check-step-header-title', '[data-target="streaming-graph-job.name"]',
+        '.CheckStep-titleName', '.js-checks-log-display-container', '.CheckStep-line',
+        'annotation-message a', 'annotation-message [data-target="annotation-message.annotationContainer"]',
+        'dialog[id^="rerun-dialog"] strong',
+        '[data-testid="breadcrumbs-repo-link"]', '[data-testid="breadcrumbs-filename"]',
+        '[class*="Breadcrumb-module"][class*="directoryLink"]'
     ];
-    const TOPIC_TAG_SELECTOR = '.topic-tag:not(.topic-tag-action), [data-octo-click="topic_click"], [class*="TopicTag"], [data-component="TextInputWithTokens.Token"], .react-directory-commit-message a, [data-testid="latest-commit-html"] a, a[itemprop~="codeRepository"], a[data-hovercard-type="repository"], a[href*="?l="], a[href*="&l="], a[href*="/deployments/"]:not([href*="activity_log"]), a[href*="/environments/"], a[href*="/releases/tag/"], a[href^="/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"]), a[href^="https://github.com/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])';
+    const TOPIC_TAG_SELECTOR = '.topic-tag:not(.topic-tag-action), [data-octo-click="topic_click"], [class*="TopicTag"], [data-component="TextInputWithTokens.Token"], .react-directory-commit-message a, [data-testid="latest-commit-html"] a, a[data-test-selector="job-link"], a[itemprop~="codeRepository"], a[data-hovercard-type="repository"], a[href*="?l="], a[href*="&l="], a[href*="/deployments/"]:not([href*="activity_log"]), a[href*="/environments/"], a[href*="/releases/tag/"], a[href^="/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"]), a[href^="https://github.com/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])';
     const PROTECTED_SELECTOR_STR = PROTECTED_SELECTORS.join(',');
 
     const MARKDOWN_SELECTORS = [
@@ -13515,6 +13521,24 @@
         'li', 'td', 'th', 'summary', 'figcaption', 'small'
     ]);
 
+    const NAME_LINK_RESERVED = new Set(['about', 'account', 'apps', 'blog', 'codespaces', 'collections', 'contact', 'copilot', 'customer-stories', 'dashboard', 'discussions', 'education', 'enterprise', 'events', 'explore', 'features', 'issues', 'join', 'login', 'marketplace', 'mobile', 'new', 'notifications', 'organizations', 'orgs', 'pages', 'premium-support', 'pricing', 'projects', 'pulls', 'readme', 'resources', 'search', 'security', 'session', 'sessions', 'settings', 'site', 'sitemap', 'solutions', 'sponsors', 'stars', 'team', 'topics', 'trending', 'users', 'why-github']);
+    const nameLinkCache = new WeakMap();
+
+    function isNameLink(link) {
+        if (nameLinkCache.has(link)) return nameLinkCache.get(link);
+        const href = link.getAttribute('href') || '';
+        if (href.charAt(0) !== '/' || href.charAt(1) === '/') return false;
+        const text = link.textContent.replace(/\s+/g, ' ').trim().replace(/\s*\/\s*/g, '/').toLowerCase();
+        if (!text || text.length > 200) return false;
+        const segs = href.split(/[?#]/)[0].replace(/\/+$/, '').split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+        let names = null;
+        if (segs.length === 2 && !NAME_LINK_RESERVED.has(segs[0].toLowerCase())) names = [segs[1], segs[0] + '/' + segs[1]];
+        else if (segs.length >= 4 && !NAME_LINK_RESERVED.has(segs[0].toLowerCase()) && (segs[2] === 'tree' || segs[2] === 'blob')) names = [segs[segs.length - 1], segs.slice(4).join('/'), segs.slice(3).join('/')];
+        const result = !!names && names.some(n => n && n.replace(/\s*\/\s*/g, '/').toLowerCase() === text);
+        nameLinkCache.set(link, result);
+        return result;
+    }
+
     function shouldIgnoreElement(el) {
         if (!el) return true;
         const tag = el.tagName ? el.tagName.toLowerCase() : '';
@@ -13537,6 +13561,8 @@
             if (tipTarget && (tipTarget.matches('[itemprop~="codeRepository"], a[data-hovercard-type="repository"]') || tipTarget.querySelector('span.repo'))) return true;
         }
         if (el.closest && el.closest(PROTECTED_SELECTOR_STR)) return true;
+        const nameLink = el.closest && el.closest('a[href^="/"]');
+        if (nameLink && isNameLink(nameLink)) return true;
         const tokenListbox = el.closest && el.closest('[role="listbox"]');
         if (tokenListbox && tokenListbox.id) {
             const listboxOwner = document.querySelector('input[aria-controls="' + tokenListbox.id.replace(/"/g, '\\"') + '"]');
