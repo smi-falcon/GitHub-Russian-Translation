@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Russian Translation
 // @namespace    http://tampermonkey.net/
-// @version      7.7.6
+// @version      7.7.7
 // @description  Перевод интерфейса сайта GitHub на русский язык.
 // @downloadURL  https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
 // @updateURL    https://raw.githubusercontent.com/smi-falcon/GitHub-Russian-Translation/dictionary-update/Userscript/GitHub%20Russian%20Translation.js
@@ -303,6 +303,7 @@
 
         // ---------- v5.3 ----------
         "Give feedback": "Оставить отзыв",
+        "Give feedback.": "Оставить отзыв.",
         "Ask all repositories": "Спросить все репозитории",
         "debug agent": "Отладка агента",
         "create issue": "создать задачу",
@@ -3636,6 +3637,7 @@
         "The following repositories will be referenced by GPG verification and Settings Sync.": "Следующие репозитории будут использоваться для проверки GPG и синхронизации настроек.",
         "There are no Codespace secrets.": "Секретов Codespaces нет.",
         "There was an error creating your SavedReply.": "При создании сохранённого ответа произошла ошибка.",
+        "This file is used as an Issue Form template.": "Этот файл используется как шаблон формы задачи.",
         "This file is hidden.": "Этот файл скрыт.",
         "Trusted repositories": "Доверенные репозитории",
         "Try again with a file that’s not empty.": "Попробуйте снова с непустым файлом.",
@@ -13458,7 +13460,7 @@
         '.commit-message', '.commit-title', '.commit-desc',
         '.js-issue-title', '.gh-header-title',
         '[data-testid="issue-title"]',
-        '.gist-content', '.gist-blob',
+        '.gist-blob',
         '.topic-tag:not(.topic-tag-action)', '.topics-row-container',
         '[data-octo-click="topic_click"]',
         '[class*="TopicTag"]', 'a[href^="/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])', 'a[href^="https://github.com/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])',
@@ -13494,7 +13496,8 @@
         'annotation-message a', 'annotation-message [data-target="annotation-message.annotationContainer"]',
         'dialog[id^="rerun-dialog"] strong',
         '[data-testid="breadcrumbs-repo-link"]', '[data-testid="breadcrumbs-filename"]',
-        '[class*="Breadcrumb-module"][class*="directoryLink"]'
+        '[class*="Breadcrumb-module"][class*="directoryLink"]',
+        '[class*="YamlTemplateContent-module"]'
     ];
     const TOPIC_TAG_SELECTOR = '.topic-tag:not(.topic-tag-action), [data-octo-click="topic_click"], [class*="TopicTag"], [data-component="TextInputWithTokens.Token"], .react-directory-commit-message a, [data-testid="latest-commit-html"] a, a[data-test-selector="job-link"], a[itemprop~="codeRepository"], a[data-hovercard-type="repository"], a[href*="?l="], a[href*="&l="], a[href*="/deployments/"]:not([href*="activity_log"]), a[href*="/environments/"], a[href*="/releases/tag/"], a[href^="/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"]), a[href^="https://github.com/topics/"]:not([href*="?"]):not(.select-menu-item):not([role^="menuitem"])';
     const PROTECTED_SELECTOR_STR = PROTECTED_SELECTORS.join(',');
